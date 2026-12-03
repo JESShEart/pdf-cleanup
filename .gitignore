@@ -1,0 +1,16 @@
+# Never commit real financial documents
+real-docs/
+private/
+*.real.pdf
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# macOS / Xcode
+.DS_Store
+xcuserdata/
+DerivedData/
+*.xcuserstate
+build/
