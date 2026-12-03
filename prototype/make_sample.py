@@ -83,6 +83,14 @@ def main(path="sample_invoice.pdf"):
     c.setFillColor(colors.black); c.setFont("Helvetica-Bold", 14)
     c.drawString(372, bottom - 37, "TOTAL DUE"); c.drawRightString(560, bottom - 37, "$168.01")
 
+    # "PAID" stamp drawn inside a Form XObject (tests nested content)
+    c.beginForm("paidstamp")
+    c.setFillColor(colors.HexColor("#E8F5E9")); c.setStrokeColor(colors.HexColor("#2E7D32")); c.setLineWidth(3)
+    c.roundRect(0, 0, 150, 50, 6, fill=1, stroke=1)
+    c.setFillColor(colors.HexColor("#2E7D32")); c.setFont("Helvetica-Bold", 28); c.drawCentredString(75, 15, "PAID")
+    c.endForm()
+    c.saveState(); c.translate(60, bottom - 60); c.doForm("paidstamp"); c.restoreState()
+
     # Faint watermark image + footer bar
     c.saveState(); c.setFillAlpha(0.08); c.drawImage(logo(), 180, 120, 250, 250); c.restoreState()
     c.setFillColor(colors.HexColor("#0B3D91")); c.rect(0, 0, W, 40, fill=1, stroke=0)

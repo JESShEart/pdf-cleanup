@@ -14,3 +14,9 @@ xcuserdata/
 DerivedData/
 *.xcuserstate
 build/
+
+# macOS app build products / downloaded PDFium
+macos/.build/
+macos/.swiftpm/
+macos/Vendor/
+macos/Sources/CPDFium/include/pdfium/
