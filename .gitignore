@@ -19,4 +19,4 @@ build/
 macos/.build/
 macos/.swiftpm/
 macos/Vendor/
-macos/Sources/CPDFium/include/pdfium/
+

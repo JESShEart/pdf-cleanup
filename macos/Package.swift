@@ -1,9 +1,9 @@
 // swift-tools-version:5.9
 import PackageDescription
 
-// PDFium comes from prebuilt binaries (https://github.com/bblanchon/pdfium-binaries).
-// Run scripts/fetch-pdfium.sh once before building.
-let pdfiumLib = Context.packageDirectory + "/Vendor/pdfium/lib"
+// qpdf comes from Homebrew. Run scripts/setup-qpdf.sh once before building:
+// it installs qpdf if needed and links it into Vendor/qpdf.
+let qpdf = Context.packageDirectory + "/Vendor/qpdf"
 
 let package = Package(
     name: "InkSaver",
@@ -13,25 +13,29 @@ let package = Package(
         .executable(name: "inksaver-cli", targets: ["inksaver-cli"]),
     ],
     targets: [
-        // C module: PDFium headers + a small save helper.
+        // The cleaning engine (C++ on qpdf) behind a plain C interface.
+        // Mirrors prototype/inksaver.py.
         .target(
-            name: "CPDFium",
-            path: "Sources/CPDFium",
+            name: "CInkCore",
+            path: "Sources/CInkCore",
+            cxxSettings: [
+                .unsafeFlags(["-I", qpdf + "/include"]),
+                .define("POINTERHOLDER_TRANSITION", to: "4"),
+            ],
             linkerSettings: [
                 .unsafeFlags([
-                    "-L", pdfiumLib, "-lpdfium",
-                    // dev builds (swift run / Xcode) load the dylib from Vendor,
-                    // the .app bundle loads it from Contents/Frameworks
-                    "-Xlinker", "-rpath", "-Xlinker", pdfiumLib,
+                    "-L", qpdf + "/lib", "-lqpdf",
+                    // the .app bundle loads qpdf and its dependencies from Contents/Frameworks
                     "-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks",
                 ]),
             ]
         ),
-        // The cleaning rules - mirrors prototype/inksaver_pdfium.py.
-        .target(name: "InkSaverCore", dependencies: ["CPDFium"]),
+        // Swift API around the engine, plus the text safety check and ink estimate.
+        .target(name: "InkSaverCore", dependencies: ["CInkCore"]),
         // SwiftUI app.
         .executableTarget(name: "InkSaver", dependencies: ["InkSaverCore"]),
         // Command-line tool (testing, and the Print dialog's PDF service).
         .executableTarget(name: "inksaver-cli", dependencies: ["InkSaverCore"]),
-    ]
+    ],
+    cxxLanguageStandard: .cxx17
 )

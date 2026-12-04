@@ -1,4 +1,7 @@
-"""inksaver.py - prototype "minimal ink" PDF cleaner for invoices/statements.
+"""inksaver.py - reference implementation of the cleaning rules.
+
+The macOS app's engine (macos/Sources/CInkCore/InkCore.cpp) mirrors this file.
+Workflow: change the rules here, test on real PDFs, then port the same change to InkCore.cpp.
 
 Rewrites each page's content stream:
   * drops raster images (XObject images and inline images) and shadings (sh)
@@ -7,6 +10,7 @@ Rewrites each page's content stream:
   * keeps stroked paths (table grid lines, box outlines)
   * forces every color to black, so white-on-dark text stays readable
   * recurses into Form XObjects; drops non-link annotations
+  * leaves pages with no text untouched (likely scans - removing the image would blank them)
 
 Usage: python3 inksaver.py in.pdf out.pdf
 """
@@ -20,6 +24,7 @@ STROKE_COLOR = {"RG", "K", "G", "SC", "SCN", "CS"}
 PATH_BUILD = {"m", "l", "c", "v", "y", "re", "h"}
 FILL_ONLY = {"f", "F", "f*"}
 FILL_STROKE = {"B": "S", "B*": "S", "b": "s", "b*": "s"}
+TEXT_SHOW = {"Tj", "TJ", "'", '"'}
 
 
 def mat_mul(a, b):
@@ -42,7 +47,7 @@ class Cleaner:
         self.pdf = pdf
         self.done_forms = set()
         self.stats = dict(images=0, inline_images=0, shadings=0, fills_dropped=0,
-                          lines_kept=0, forms=0, annots=0)
+                          lines_kept=0, forms=0, annots=0, skipped_pages=[])
 
     def clean_stream(self, instructions, resources, ctm0):
         xobjs = resources.get("/XObject", {}) if resources is not None else {}
@@ -119,9 +124,27 @@ class Cleaner:
         new = self.clean_stream(instr, form.get("/Resources"), mat_mul(fm, ctm))
         form.write(pikepdf.unparse_content_stream(new))
 
-    def clean_page(self, page):
+    def has_text(self, instructions, resources, depth=0):
+        """Does this content (or a form it draws) show any text?"""
+        xobjs = resources.get("/XObject", {}) if resources is not None else {}
+        for operands, operator in instructions:
+            o = str(operator)
+            if o in TEXT_SHOW:
+                return True
+            if o == "Do" and depth < 8 and xobjs:
+                xo = xobjs.get(operands[0])
+                if xo is not None and xo.get("/Subtype") == Name.Form:
+                    res = xo.get("/Resources", resources)
+                    if self.has_text(pikepdf.parse_content_stream(xo), res, depth + 1):
+                        return True
+        return False
+
+    def clean_page(self, page, number):
         page.contents_coalesce()
         instr = pikepdf.parse_content_stream(page)
+        if not self.has_text(instr, page.obj.get("/Resources")):
+            self.stats["skipped_pages"].append(number)
+            return
         new = self.clean_stream(instr, page.obj.get("/Resources"), [1, 0, 0, 1, 0, 0])
         page.obj.Contents = self.pdf.make_stream(pikepdf.unparse_content_stream(new))
         if "/Annots" in page.obj:
@@ -133,8 +156,8 @@ class Cleaner:
 def main(src, dst):
     with pikepdf.open(src) as pdf:
         c = Cleaner(pdf)
-        for page in pdf.pages:
-            c.clean_page(page)
+        for number, page in enumerate(pdf.pages, start=1):
+            c.clean_page(page, number)
         pdf.remove_unreferenced_resources()
         pdf.save(dst, compress_streams=True)
     print(f"{src} -> {dst}: {c.stats}")

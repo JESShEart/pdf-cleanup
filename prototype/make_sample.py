@@ -29,6 +29,9 @@ def main(path="sample_invoice.pdf"):
     c.linearGradient(0, H - 110, W, H, (colors.HexColor("#0B3D91"), colors.HexColor("#1E88E5")))
     c.restoreState()
     c.drawImage(logo(), 40, H - 95, 80, 80)
+    # small inline image (BI ... ID ... EI) - some generators embed icons this way
+    from PIL import Image as _I
+    c.drawInlineImage(_I.new("RGB", (8, 8), (200, 30, 30)), 540, H - 150, 20, 20)
 
     # White text on the dark header (becomes invisible if we only drop backgrounds)
     c.setFillColor(colors.white); c.setFont("Helvetica-Bold", 26)

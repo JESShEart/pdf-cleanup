@@ -1,0 +1,4 @@
+module CInkCore {
+    header "InkCore.h"
+    export *
+}
