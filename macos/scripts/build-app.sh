@@ -20,5 +20,7 @@ cp Vendor/pdfium/lib/libpdfium.dylib "$APP/Contents/Frameworks/"
 # Ad-hoc signature: fine for running on your own Mac.
 codesign --force --deep -s - "$APP"
 
-echo "Built $APP"
-echo "Install with: cp -R \"$APP\" /Applications/"
+FULL="$PWD/$APP"
+echo "Built $FULL"
+echo "Open with:    open \"$FULL\""
+echo "Install with: cp -R \"$FULL\" /Applications/"
