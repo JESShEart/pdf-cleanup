@@ -3,6 +3,14 @@ import Foundation
 import InkSaverCore
 import PDFKit
 
+/// Result of one cleaning run, handed from the background task back to the UI.
+private struct Outcome: Sendable {
+    let output: URL
+    let report: CleanReport
+    let inkBefore: Double?
+    let inkAfter: Double?
+}
+
 @MainActor
 final class Model: ObservableObject {
     @Published var input: URL?
@@ -31,31 +39,36 @@ final class Model: ObservableObject {
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         let out = dir.appendingPathComponent(Model.outputName(for: url))
 
-        Task.detached(priority: .userInitiated) { [weak self] in
-            defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-            do {
-                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-                let report = try InkCleaner.clean(input: url, output: out)
-                let before = InkMeter.coverage(of: url)
-                let after = InkMeter.coverage(of: out)
-                await MainActor.run {
-                    guard let self, self.input == url else { return }
-                    self.output = out
-                    self.report = report
-                    self.inkBefore = before
-                    self.inkAfter = after
-                    self.working = false
+        // This Task runs on the main actor (Model is @MainActor), so it can update state directly.
+        // The heavy work happens in a detached task that touches no Model state.
+        Task {
+            let result = await Task.detached(priority: .userInitiated) { () -> Result<Outcome, Error> in
+                defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+                do {
+                    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                    let report = try InkCleaner.clean(input: url, output: out)
+                    return .success(Outcome(output: out, report: report,
+                                            inkBefore: InkMeter.coverage(of: url),
+                                            inkAfter: InkMeter.coverage(of: out)))
+                } catch {
+                    return .failure(error)
                 }
-            } catch {
-                let message = error.localizedDescription
-                await MainActor.run {
-                    guard let self else { return }
-                    self.errorMessage = message
-                    self.working = false
-                }
+            }.value
+
+            guard input == url else { return }   // a newer file was dropped meanwhile
+            working = false
+            switch result {
+            case let .success(outcome):
+                output = outcome.output
+                report = outcome.report
+                inkBefore = outcome.inkBefore
+                inkAfter = outcome.inkAfter
+            case let .failure(error):
+                errorMessage = error.localizedDescription
             }
         }
     }
+
 
     func saveAs() {
         guard let output, let input else { return }
