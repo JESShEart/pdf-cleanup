@@ -5,6 +5,10 @@ import InkSaverCore
 // Without an output path, writes "<name>-minimal-ink.pdf" next to the input.
 
 let args = CommandLine.arguments
+if args.count == 2, args[1] == "--version" || args[1] == "-v" {
+    print("inksaver-cli \(AppVersion.current)")
+    exit(0)
+}
 guard args.count >= 2 else {
     FileHandle.standardError.write("usage: inksaver-cli input.pdf [output.pdf]\n".data(using: .utf8)!)
     exit(2)

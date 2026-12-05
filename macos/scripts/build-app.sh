@@ -16,6 +16,12 @@ FW="$APP/Contents/Frameworks"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$FW" "$APP/Contents/Resources"
 cp Resources/Info.plist "$APP/Contents/"
+
+# Version comes from Sources/InkSaverCore/Version.swift; build number = commit count.
+VERSION="$(sed -n 's/.*current = "\(.*\)".*/\1/p' Sources/InkSaverCore/Version.swift)"
+BUILD="$(git rev-list --count HEAD 2>/dev/null || echo 1)"
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" "$APP/Contents/Info.plist"
 cp "$BIN/InkSaver" "$BIN/inksaver-cli" "$APP/Contents/MacOS/"
 
 # Copy every non-system library a binary links against (recursively) into Frameworks,
@@ -42,7 +48,7 @@ codesign --force --deep -s - "$APP"
 
 FULL="$PWD/$APP"
 echo
-echo "Built $FULL"
+echo "Built $FULL  (version $VERSION, build $BUILD)"
 echo "Bundled libraries: $(ls "$FW" | tr '\n' ' ')"
 echo "Open with:    open \"$FULL\""
 echo "Install with: cp -R \"$FULL\" /Applications/"

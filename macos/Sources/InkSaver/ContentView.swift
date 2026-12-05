@@ -74,6 +74,10 @@ struct ContentView: View {
             Text("Backgrounds, logos and colors are removed. Text and table lines stay, in black.")
                 .foregroundStyle(.secondary)
             Button("Choose a PDF…") { importing = true }
+            Text("Version \(AppVersion.current)")
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+                .padding(.top, 8)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(

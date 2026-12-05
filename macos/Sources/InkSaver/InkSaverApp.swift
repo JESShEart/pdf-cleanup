@@ -1,4 +1,5 @@
 import AppKit
+import InkSaverCore
 import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -16,9 +17,20 @@ struct InkSaverApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {
-        WindowGroup("Ink Saver") {
+        WindowGroup("Ink Saver \(AppVersion.current)") {
             ContentView()
         }
         .windowResizability(.contentMinSize)
+        .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button("About Ink Saver") {
+                    NSApp.orderFrontStandardAboutPanel(options: [
+                        .applicationName: "Ink Saver",
+                        .applicationVersion: AppVersion.current,
+                        .version: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "dev",
+                    ])
+                }
+            }
+        }
     }
 }
