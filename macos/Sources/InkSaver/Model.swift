@@ -21,6 +21,16 @@ final class Model: ObservableObject {
     @Published var errorMessage: String?
     @Published var working = false
 
+    /// Scratch folder of the current run (holds the cleaned PDF until it's saved or printed).
+    private var workDir: URL?
+    /// Identifies the current run, so a run that finishes after Clear or a newer drop is ignored.
+    private var runID = UUID()
+
+    /// Every scratch folder lives under this one, so the whole lot can be wiped at launch and quit.
+    nonisolated static var tempRoot: URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("InkSaver", isDirectory: true)
+    }
+
     static func outputName(for url: URL) -> String {
         url.deletingPathExtension().lastPathComponent + "-minimal-ink.pdf"
     }
@@ -30,14 +40,15 @@ final class Model: ObservableObject {
             errorMessage = "\(url.lastPathComponent) isn't a PDF."
             return
         }
+        reset()
         input = url
-        output = nil; report = nil; inkBefore = nil; inkAfter = nil; errorMessage = nil
         working = true
 
+        let run = runID
         let accessing = url.startAccessingSecurityScopedResource()
-        let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let dir = Model.tempRoot.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let out = dir.appendingPathComponent(Model.outputName(for: url))
+        workDir = dir
 
         // This Task runs on the main actor (Model is @MainActor), so it can update state directly.
         // The heavy work happens in a detached task that touches no Model state.
@@ -55,7 +66,10 @@ final class Model: ObservableObject {
                 }
             }.value
 
-            guard input == url else { return }   // a newer file was dropped meanwhile
+            guard runID == run else {             // cleared, or a newer file was dropped meanwhile
+                Model.remove(dir)
+                return
+            }
             working = false
             switch result {
             case let .success(outcome):
@@ -65,10 +79,42 @@ final class Model: ObservableObject {
                 inkAfter = outcome.inkAfter
             case let .failure(error):
                 errorMessage = error.localizedDescription
+                Model.remove(dir)
+                workDir = nil
             }
         }
     }
 
+    /// Back to the empty drop zone, ready for the next PDF. Deletes the previous cleaned copy.
+    func reset() {
+        runID = UUID()
+        input = nil; output = nil; report = nil; inkBefore = nil; inkAfter = nil; errorMessage = nil
+        working = false
+        if let workDir { Model.remove(workDir) }
+        workDir = nil
+    }
+
+    // MARK: - Temp files
+
+    private nonisolated static func remove(_ url: URL) {
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    /// Deletes all scratch files. Called at launch (leftovers from a crash) and at quit.
+    nonisolated static func removeAllTempFiles() {
+        let fm = FileManager.default
+        remove(tempRoot)
+
+        // Versions up to 1.1 put each run straight in the temp folder as <UUID>/<name>-minimal-ink.pdf
+        // and never removed it. Sweep those, touching only folders that match that exact shape.
+        let tmp = fm.temporaryDirectory
+        guard let entries = try? fm.contentsOfDirectory(at: tmp, includingPropertiesForKeys: nil) else { return }
+        for dir in entries where UUID(uuidString: dir.lastPathComponent) != nil {
+            guard let files = try? fm.contentsOfDirectory(atPath: dir.path),
+                  files.count == 1, files[0].hasSuffix("-minimal-ink.pdf") else { continue }
+            remove(dir)
+        }
+    }
 
     func saveAs() {
         guard let output, let input else { return }
