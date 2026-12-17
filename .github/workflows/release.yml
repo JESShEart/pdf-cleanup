@@ -26,8 +26,9 @@ concurrency:
 
 jobs:
   build:
-    # Apple Silicon runner, so the app is built for Apple Silicon Macs (as on a local build).
-    runs-on: macos-14
+    # Apple Silicon runner (macos-latest is arm64), so the app is built for Apple Silicon Macs
+    # as on a local build. macos-14 has been retired on GitHub.
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
         with:
