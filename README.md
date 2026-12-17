@@ -36,6 +36,19 @@ The script copies qpdf and its libraries into the app, so the finished app runs 
 
 To work on it in Xcode: run `setup-qpdf.sh` once, then open `macos/Package.swift` and run the **InkSaver** scheme.
 
+## Releases and updates
+GitHub Actions (`.github/workflows/release.yml`) builds the app on every pull request as a check. To publish a release:
+1. Bump `AppVersion.current` in `macos/Sources/InkSaverCore/Version.swift` (e.g. `1.3`) and merge it to `main`.
+2. Either push a tag with the same number (`git tag 1.3 && git push origin 1.3`), or open **Actions > Build and release > Run workflow** on `main`.
+
+The workflow builds `Ink Saver.app`, zips it and publishes it as a release. The app checks the latest release
+at launch (and from **Ink Saver > Check for Updates…**), offers to install a newer one, swaps itself and relaunches.
+It turns this off with **Check for Updates Automatically** in the same menu.
+
+The app is only ad-hoc signed (no Apple Developer ID), so the first download of a release needs
+**System Settings > Privacy & Security > Open Anyway**. Updates installed by the app itself don't ask again.
+For auto-updating to work, the app has to live in a folder it can write to (like Applications), not run straight from Downloads.
+
 Command line: `swift run inksaver-cli invoice.pdf` writes `invoice-minimal-ink.pdf` next to it.
 
 Print dialog: `./scripts/install-pdf-service.sh` adds **Print with Minimal Ink** to the PDF menu in every app's Print dialog.
