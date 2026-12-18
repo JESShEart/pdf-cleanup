@@ -4,10 +4,15 @@ import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Model.removeAllTempFiles()   // leftovers from a crash
         // Needed when run straight from SwiftPM/Xcode (no .app bundle) so the window comes forward.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         Task { @MainActor in Updater.shared.checkInBackground() }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        Model.removeAllTempFiles()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }

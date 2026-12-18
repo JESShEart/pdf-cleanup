@@ -42,6 +42,10 @@ struct ContentView: View {
         HStack(spacing: 12) {
             Button("Open PDF…") { importing = true }
                 .keyboardShortcut("o")
+            Button("Clear") { model.reset() }
+                .keyboardShortcut(.delete, modifiers: .command)
+                .help("Close this PDF and start over with another one (⌘⌫)")
+                .disabled(model.input == nil && model.errorMessage == nil)
 
             if model.working {
                 ProgressView().controlSize(.small)
