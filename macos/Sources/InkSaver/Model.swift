@@ -102,18 +102,7 @@ final class Model: ObservableObject {
 
     /// Deletes all scratch files. Called at launch (leftovers from a crash) and at quit.
     nonisolated static func removeAllTempFiles() {
-        let fm = FileManager.default
         remove(tempRoot)
-
-        // Versions up to 1.1 put each run straight in the temp folder as <UUID>/<name>-minimal-ink.pdf
-        // and never removed it. Sweep those, touching only folders that match that exact shape.
-        let tmp = fm.temporaryDirectory
-        guard let entries = try? fm.contentsOfDirectory(at: tmp, includingPropertiesForKeys: nil) else { return }
-        for dir in entries where UUID(uuidString: dir.lastPathComponent) != nil {
-            guard let files = try? fm.contentsOfDirectory(atPath: dir.path),
-                  files.count == 1, files[0].hasSuffix("-minimal-ink.pdf") else { continue }
-            remove(dir)
-        }
     }
 
     func saveAs() {

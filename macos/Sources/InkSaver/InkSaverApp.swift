@@ -4,7 +4,7 @@ import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        Model.removeAllTempFiles()   // leftovers from a crash or an older version
+        Model.removeAllTempFiles()   // leftovers from a crash
         // Needed when run straight from SwiftPM/Xcode (no .app bundle) so the window comes forward.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
