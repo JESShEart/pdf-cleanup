@@ -45,9 +45,40 @@ jobs:
             exit 1
           fi
 
+      # Homebrew's qpdf only runs on the runner's (newest) macOS, so build our own for macOS 13+.
+      - name: Prepare qpdf folder
+        run: sudo mkdir -p /usr/local/inksaver-qpdf && sudo chown "$(id -u)" /usr/local/inksaver-qpdf
+
+      - name: Cache qpdf
+        uses: actions/cache@v4
+        with:
+          path: /usr/local/inksaver-qpdf
+          key: qpdf-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('macos/scripts/build-qpdf.sh') }}
+
+      - name: Build qpdf for macOS 13+
+        working-directory: macos
+        run: ./scripts/build-qpdf.sh /usr/local/inksaver-qpdf
+
       - name: Build app
         working-directory: macos
         run: ./scripts/build-app.sh
+
+      - name: Check the app opens on macOS 13
+        working-directory: macos/build
+        run: |
+          # Every binary in the app must be built for macOS 13 or older, or it won't load there.
+          bad=0
+          while IFS= read -r f; do
+            minos="$(vtool -show-build "$f" 2>/dev/null | awk '/minos/ {print $2; exit}')"
+            [ -n "$minos" ] || continue
+            echo "$minos  ${f#Ink Saver.app/}"
+            if [ "${minos%%.*}" -gt 13 ]; then
+              echo "::error::${f#Ink Saver.app/} needs macOS $minos"
+              bad=1
+            fi
+          done < <(find "Ink Saver.app/Contents" -type f \( -perm -u+x -o -name '*.dylib' \))
+          otool -L "Ink Saver.app/Contents/MacOS/InkSaver" "Ink Saver.app/Contents/Frameworks/"*.dylib
+          exit $bad
 
       - name: Zip app
         id: zip
