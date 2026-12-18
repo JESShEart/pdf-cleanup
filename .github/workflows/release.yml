@@ -1,0 +1,93 @@
+name: Build and release
+
+# - Pull requests and pushes to main: build the app and keep the zip as a workflow artifact
+#   (a check that it still builds; nothing is published).
+# - Pushing a version tag (e.g. `1.2`) or running this workflow by hand from the Actions tab:
+#   build the app and publish it as a GitHub release. The running app's update check
+#   looks at the latest release, so this is what ships an update.
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["[0-9]*"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish a release for the version in Version.swift"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    # Apple Silicon runner (macos-latest is arm64), so the app is built for Apple Silicon Macs
+    # as on a local build. macos-14 has been retired on GitHub.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # build-app.sh uses the commit count as the build number
+
+      - name: Read version
+        id: version
+        run: |
+          VERSION="$(sed -n 's/.*current = "\(.*\)".*/\1/p' macos/Sources/InkSaverCore/Version.swift)"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Version.swift says $VERSION"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME#v}" != "$VERSION" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match Version.swift ($VERSION). Bump AppVersion.current first."
+            exit 1
+          fi
+
+      - name: Build app
+        working-directory: macos
+        run: ./scripts/build-app.sh
+
+      - name: Zip app
+        id: zip
+        working-directory: macos/build
+        run: |
+          ZIP="Ink-Saver-${{ steps.version.outputs.version }}.zip"
+          # ditto keeps the bundle's symlinks, permissions and signature intact
+          ditto -c -k --sequesterRsrc --keepParent "Ink Saver.app" "$ZIP"
+          echo "path=macos/build/$ZIP" >> "$GITHUB_OUTPUT"
+          echo "name=$ZIP" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.zip.outputs.name }}
+          path: ${{ steps.zip.outputs.path }}
+
+      - name: Publish release
+        if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.publish)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          ZIP: ${{ steps.zip.outputs.path }}
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then TAG="${GITHUB_REF_NAME}"; else TAG="$VERSION"; fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists. Bump AppVersion.current in Version.swift for a new release."
+            exit 1
+          fi
+          cat > notes.md <<NOTES
+          ## Install
+          1. Download **$(basename "$ZIP")** below and unzip it.
+          2. Drag **Ink Saver** into Applications.
+          3. The first time, macOS will say it can't check the app for malware (it isn't notarized).
+             Open **System Settings > Privacy & Security**, scroll down and click **Open Anyway**.
+
+          Already have Ink Saver 1.2 or later? It finds this update by itself (Ink Saver > Check for Updates…).
+          Requires an Apple Silicon Mac running macOS 13 or later.
+          NOTES
+          gh release create "$TAG" "$ZIP" \
+            --target "$GITHUB_SHA" \
+            --title "Ink Saver $VERSION" \
+            --notes-file notes.md \
+            --generate-notes

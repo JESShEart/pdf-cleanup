@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Needed when run straight from SwiftPM/Xcode (no .app bundle) so the window comes forward.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
+        Task { @MainActor in Updater.shared.checkInBackground() }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -15,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 @main
 struct InkSaverApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @AppStorage(Updater.autoCheckKey) private var checkForUpdatesAutomatically = true
 
     var body: some Scene {
         WindowGroup("Ink Saver \(AppVersion.current)") {
@@ -30,6 +32,10 @@ struct InkSaverApp: App {
                         .version: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "dev",
                     ])
                 }
+                Button("Check for Updates…") {
+                    Task { await Updater.shared.check(userInitiated: true) }
+                }
+                Toggle("Check for Updates Automatically", isOn: $checkForUpdatesAutomatically)
             }
         }
     }
