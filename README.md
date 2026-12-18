@@ -33,6 +33,9 @@ cd macos
 ```
 The script copies qpdf and its libraries into the app, so the finished app runs without Homebrew
 (on Apple Silicon Macs, since Homebrew there provides Apple Silicon libraries).
+Homebrew's qpdf only runs on your Mac's macOS version or newer, so an app built this way may not open on older macOS.
+To build one that opens on macOS 13 and later (as the GitHub releases do), run `./scripts/build-qpdf.sh` instead of
+`setup-qpdf.sh`: it builds qpdf from source (needs `cmake`, e.g. `brew install cmake`).
 
 To work on it in Xcode: run `setup-qpdf.sh` once, then open `macos/Package.swift` and run the **InkSaver** scheme.
 
